@@ -83,7 +83,7 @@ Nothing in the snapshot is hidden. Of the 342 pre-token protocols, 300 are on th
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json|directory>
 ```
 
-`main.ts` (Node 22, standard library only) reads the sealed snapshot, fits the re-audited model, measures it against the frozen v2 model in the model lab, checks it with the integrity strip, accounts for every protocol, names the nearest priced peers behind each fitted value, writes the ranked board to `out/board.json`, the dashboard data to `out/data.js`, copies `dashboard/` and `screenshots/` to `out/`, and writes `out/dossier.json` with the vendored make.fun library. The run is deterministic: the same snapshot bytes always write the same board — verified with two runs producing byte-identical output (all files including `dossier.json`), in about 1.5 seconds, and the same again from a foreign working directory. The dossier text is 53,013 bytes, well under the 65,536 cap.
+`main.ts` (Node 22, standard library only) reads the sealed snapshot, fits the re-audited model, measures it against the frozen v2 model in the model lab, checks it with the integrity strip, accounts for every protocol, names the nearest priced peers behind each fitted value, writes the ranked board to `out/board.json`, the dashboard data to `out/data.js`, copies `dashboard/` and `screenshots/` to `out/`, and writes `out/dossier.json` with the vendored make.fun library. The run is deterministic: the same snapshot bytes always write the same board — verified with two runs producing byte-identical output (all files including `dossier.json`), in about 1.5 seconds, and the same again from a foreign working directory. The dossier text is 54,017 bytes, well under the 65,536 cap.
 
 ---
 
