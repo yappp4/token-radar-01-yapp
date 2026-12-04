@@ -1,16 +1,17 @@
 // Token Radar — assurance, v3.6: the integrity strip, the coverage
 // accounting and the farm ledger.
 //
-// None of this touches the model. It checks the board the v3.6 model wrote
-// and accounts for every protocol in the snapshot, so the dashboard can
-// show — with numbers, not claims — that the board is whole, the ranks are
-// sound and no protocol is hidden. The farm ledger now costs each verdict
-// per hour as well as per plan: the net implied value per hour after gas,
-// per row and as a median across the FARM rows, at the point estimate and
-// at the low end of the value band, so a reader can tell whether the hours
-// are worth it even when the fitted value comes in low, not just whether
-// the gas is cheap. The strip gains an eleventh check: the four named
-// lanes reconcile — every protocol sits in exactly one lane, and the lane
+// None of this touches the model. It checks the board the v3.6 model
+// wrote and accounts for every protocol in the snapshot, so the
+// dashboard can show — with numbers, not claims — that the board is
+// whole, the ranks are sound and no protocol is hidden. The farm
+// ledger costs each verdict per hour as well as per plan: the net
+// implied value per hour after gas, per row and as a median across
+// the FARM rows, at the point estimate and at the low end of the
+// value band, so a reader can tell whether the hours are worth it
+// even when the fitted value comes in low, not just whether the gas
+// is cheap. The strip gains an eleventh check: the four named lanes
+// reconcile — every protocol sits in exactly one lane, and the lane
 // counts add up to the snapshot.
 
 import {
@@ -18,7 +19,6 @@ import {
   hasLiveToken,
   laneOf,
   type BoardEntry,
-  type LaneSummary,
   type RadarBundle,
   type RadarSnapshot,
 } from './valuation.ts';
@@ -81,69 +81,69 @@ export function runIntegrity(snap: RadarSnapshot, board: BoardEntry[], radar: Ra
     checks.push({ check, pass, detail });
   };
 
-  const malformed = snap.protocols.filter(
+  const badShape = snap.protocols.filter(
     (p) => typeof p.slug !== 'string' || typeof p.name !== 'string' || !Array.isArray(p.chains) || typeof p.tvl_usd !== 'number',
   );
   add(
     'snapshot shape',
-    malformed.length === 0,
-    malformed.length === 0
+    badShape.length === 0,
+    badShape.length === 0
       ? `all ${snap.protocols.length} protocols carry the ${READ_FIELDS.length} fields the radar reads`
-      : `${malformed.length} protocols fail the shape check`,
+      : `${badShape.length} protocols fail the shape check`,
   );
 
-  const allSlugs = snap.protocols.map((p) => p.slug);
-  const duplicates = allSlugs.length - new Set(allSlugs).size;
+  const slugList = snap.protocols.map((p) => p.slug);
+  const duplicates = slugList.length - new Set(slugList).size;
   add(
     'no duplicate slugs',
     duplicates === 0,
-    duplicates === 0 ? `${allSlugs.length} slugs, each once` : `${duplicates} slugs repeat`,
+    duplicates === 0 ? `${slugList.length} slugs, each once` : `${duplicates} slugs repeat`,
   );
 
-  const snapshotSlugs = new Set(allSlugs);
-  const missingWatch = snap.watchlist.filter((s) => !snapshotSlugs.has(s));
+  const snapshotSlugSet = new Set(slugList);
+  const missingFromSnapshot = snap.watchlist.filter((s) => !snapshotSlugSet.has(s));
   add(
     'watchlist exists',
-    missingWatch.length === 0,
-    missingWatch.length === 0
+    missingFromSnapshot.length === 0,
+    missingFromSnapshot.length === 0
       ? `all ${snap.watchlist.length} watchlist slugs are in the snapshot`
-      : `${missingWatch.length} watchlist slugs are not in the snapshot`,
+      : `${missingFromSnapshot.length} watchlist slugs are not in the snapshot`,
   );
 
-  const boardSlugs = new Set(board.map((r) => r.slug));
-  const missingBoard = snap.watchlist.filter((s) => !boardSlugs.has(s));
+  const boardSlugSet = new Set(board.map((r) => r.slug));
+  const missingFromBoard = snap.watchlist.filter((s) => !boardSlugSet.has(s));
   add(
     'board covers the watchlist',
-    missingBoard.length === 0,
-    missingBoard.length === 0
+    missingFromBoard.length === 0,
+    missingFromBoard.length === 0
       ? `all ${snap.watchlist.length} watchlist protocols are on the board`
-      : `${missingBoard.length} watchlist protocols are missing from the board`,
+      : `${missingFromBoard.length} watchlist protocols are missing from the board`,
   );
 
-  const sortedRanks = board.map((r) => r.rank).sort((a, b) => a - b);
-  const ranksSequential = sortedRanks.length > 0 && sortedRanks.every((r, i) => r === i + 1);
+  const rankList = board.map((r) => r.rank).sort((a, b) => a - b);
+  const ranksInOrder = rankList.length > 0 && rankList.every((r, i) => r === i + 1);
   add(
     'ranks run 1 to N',
-    ranksSequential,
-    ranksSequential ? `ranks 1 to ${board.length}, once each` : 'ranks are not 1 to N',
+    ranksInOrder,
+    ranksInOrder ? `ranks 1 to ${board.length}, once each` : 'ranks are not 1 to N',
   );
 
-  let firstRise: number | null = null;
+  let firstRisingRank: number | null = null;
   for (let i = 1; i < board.length; i++) {
     if (board[i]!.implied_value_usd > board[i - 1]!.implied_value_usd) {
-      firstRise = board[i]!.rank;
+      firstRisingRank = board[i]!.rank;
       break;
     }
   }
   add(
     'implied value never rises with rank',
-    firstRise === null,
-    firstRise === null
+    firstRisingRank === null,
+    firstRisingRank === null
       ? `rank 1 at $${board[0]!.implied_value_usd.toLocaleString('en-US')} down to rank ${board.length} at $${board[board.length - 1]!.implied_value_usd.toLocaleString('en-US')}`
-      : `implied value rises at rank ${firstRise}`,
+      : `implied value rises at rank ${firstRisingRank}`,
   );
 
-  const thinPlans = board.filter(
+  const weakPlans = board.filter(
     (r) =>
       r.farm_steps.length < 3 ||
       r.farm_steps.length > 12 ||
@@ -151,40 +151,40 @@ export function runIntegrity(snap: RadarSnapshot, board: BoardEntry[], radar: Ra
   );
   add(
     'every farm plan is concrete',
-    thinPlans.length === 0,
-    thinPlans.length === 0
+    weakPlans.length === 0,
+    weakPlans.length === 0
       ? `all ${board.length} rows carry 3–12 steps of 20–600 characters, each naming a cost and a time`
-      : `${thinPlans.length} rows fail the farm-step shape`,
+      : `${weakPlans.length} rows fail the farm-step shape`,
   );
 
-  const m = radar.meta;
+  const meta = radar.meta;
   const countsAddUp =
-    m.protocols_total === m.live_total + m.pretoken_total &&
-    m.pretoken_total === board.length + m.audit.pretoken_below_board &&
-    m.live_total === m.audit.live_with_mcap + m.audit.live_without_mcap;
+    meta.protocols_total === meta.live_total + meta.pretoken_total &&
+    meta.pretoken_total === board.length + meta.audit.pretoken_below_board &&
+    meta.live_total === meta.audit.live_with_mcap + meta.audit.live_without_mcap;
   add(
     'counts reconcile',
     countsAddUp,
-    `${m.protocols_total} protocols = ${m.live_total} live + ${m.pretoken_total} pre-token; ${m.pretoken_total} pre-token = ${board.length} on the board + ${m.audit.pretoken_below_board} below the cut; ${m.live_total} live = ${m.audit.live_with_mcap} with a market cap + ${m.audit.live_without_mcap} without one`,
+    `${meta.protocols_total} protocols = ${meta.live_total} live + ${meta.pretoken_total} pre-token; ${meta.pretoken_total} pre-token = ${board.length} on the board + ${meta.audit.pretoken_below_board} below the cut; ${meta.live_total} live = ${meta.audit.live_with_mcap} with a market cap + ${meta.audit.live_without_mcap} without one`,
   );
 
-  const valueFoldsWon = m.value_heldout.filter((t) => t.fittedWins).length;
-  const oddsFoldsWon = m.odds_heldout.filter((t) => t.risingWins).length;
+  const valueWins = meta.value_heldout.filter((t) => t.fittedWins).length;
+  const oddsWins = meta.odds_heldout.filter((t) => t.risingWins).length;
   add(
     'held-out tests pass',
-    valueFoldsWon === 2 && oddsFoldsWon === 2,
-    `fitted value wins ${valueFoldsWon}/2 folds over the naive median multiple; rising-age odds win ${oddsFoldsWon}/2 folds over the falling-age odds`,
+    valueWins === 2 && oddsWins === 2,
+    `fitted value wins ${valueWins}/2 folds over the naive median multiple; rising-age odds win ${oddsWins}/2 folds over the falling-age odds`,
   );
 
-  const laneCounts = new Map<string, number>();
-  for (const p of snap.protocols) laneCounts.set(laneOf(p.category), (laneCounts.get(laneOf(p.category)) ?? 0) + 1);
-  const laneTotal = [...laneCounts.values()].reduce((a, b) => a + b, 0);
-  const lanesCover = LANES.every((entry) => laneCounts.has(entry.lane)) && laneTotal === snap.protocols.length;
+  const countsByLane = new Map<string, number>();
+  for (const p of snap.protocols) countsByLane.set(laneOf(p.category), (countsByLane.get(laneOf(p.category)) ?? 0) + 1);
+  const laneSum = [...countsByLane.values()].reduce((a, b) => a + b, 0);
+  const lanesAddUp = LANES.every((entry) => countsByLane.has(entry.lane)) && laneSum === snap.protocols.length;
   add(
     'lanes reconcile',
-    lanesCover,
-    lanesCover
-      ? `all ${snap.protocols.length} protocols sit in exactly one of ${LANES.length} lanes: ${[...laneCounts.entries()].map(([lane, n]) => `${lane} ${n}`).join(', ')}`
+    lanesAddUp,
+    lanesAddUp
+      ? `all ${snap.protocols.length} protocols sit in exactly one of ${LANES.length} lanes: ${[...countsByLane.entries()].map(([lane, n]) => `${lane} ${n}`).join(', ')}`
       : 'the lane counts do not add up to the snapshot',
   );
 
@@ -198,20 +198,20 @@ export function runIntegrity(snap: RadarSnapshot, board: BoardEntry[], radar: Ra
 
 /** The disposition of one protocol that did not make the board, with the
  * reason written for the reader rather than a bare code. */
-function dispositionOf(
+function dispositionFor(
   slug: string,
   name: string,
   implied: number | null,
   wouldBe: number | null,
   kind: 'cex' | 'cut' | 'fitted' | 'noMcap',
 ): CoverageEntry {
-  const reasons = {
+  const reasonByKind = {
     cex: 'a centralised exchange past the 11-row cap: its token, if it ever comes, is a corporate decision, not a farmable protocol launch',
     cut: 'outside the 300 highest expected values among the pre-token protocols',
     fitted: 'carries a token, so it is not a launch to rank; its market cap and TVL fitted the price curve',
     noMcap: 'carries a token but records no market cap, so it is neither ranked nor fitted',
   } as const;
-  const dispositions = {
+  const labelByKind = {
     cex: 'CEX beyond the 11-row cap',
     cut: 'below the board cut',
     fitted: 'live — fitted as a price-curve peer',
@@ -220,11 +220,11 @@ function dispositionOf(
   return {
     slug,
     name,
-    disposition: dispositions[kind],
+    disposition: labelByKind[kind],
     board_rank: null,
     would_be_rank: kind === 'cex' || kind === 'cut' ? wouldBe : null,
     implied_value_usd: kind === 'cex' || kind === 'cut' ? implied : null,
-    reason: reasons[kind],
+    reason: reasonByKind[kind],
   };
 }
 
@@ -235,38 +235,38 @@ function dispositionOf(
  * a reason. Nothing is hidden: the entries list names every protocol
  * that is not on the board.
  */
-export function coverageBook(snap: RadarSnapshot, board: BoardEntry[], allPretoken: BoardEntry[]): CoverageLedger {
-  const boarded = new Set(board.map((r) => r.slug));
-  const rankBySlug = new Map<string, number>();
-  allPretoken.forEach((r, i) => rankBySlug.set(r.slug, i + 1));
-  const rowBySlug = new Map<string, BoardEntry>();
-  for (const r of allPretoken) rowBySlug.set(r.slug, r);
+export function coverageLedger(snap: RadarSnapshot, board: BoardEntry[], allPretoken: BoardEntry[]): CoverageLedger {
+  const onBoardSlugs = new Set(board.map((r) => r.slug));
+  const rankOfSlug = new Map<string, number>();
+  allPretoken.forEach((r, i) => rankOfSlug.set(r.slug, i + 1));
+  const rowOfSlug = new Map<string, BoardEntry>();
+  for (const r of allPretoken) rowOfSlug.set(r.slug, r);
 
   const entries: CoverageEntry[] = [];
-  let belowCut = 0;
-  let pastCap = 0;
-  let fitted = 0;
-  let noMcap = 0;
+  let belowCount = 0;
+  let pastCapCount = 0;
+  let fittedCount = 0;
+  let noMcapCount = 0;
 
   for (const p of snap.protocols) {
-    if (boarded.has(p.slug)) continue;
+    if (onBoardSlugs.has(p.slug)) continue;
     if (!hasLiveToken(p)) {
-      const row = rowBySlug.get(p.slug)!;
+      const row = rowOfSlug.get(p.slug)!;
       const implied = row.implied_value_usd;
-      const wouldBe = rankBySlug.get(p.slug) ?? null;
+      const wouldBe = rankOfSlug.get(p.slug) ?? null;
       if (p.category === 'CEX') {
-        pastCap++;
-        entries.push(dispositionOf(p.slug, p.name, implied, wouldBe, 'cex'));
+        pastCapCount++;
+        entries.push(dispositionFor(p.slug, p.name, implied, wouldBe, 'cex'));
       } else {
-        belowCut++;
-        entries.push(dispositionOf(p.slug, p.name, implied, wouldBe, 'cut'));
+        belowCount++;
+        entries.push(dispositionFor(p.slug, p.name, implied, wouldBe, 'cut'));
       }
     } else if (p.mcap_usd && p.mcap_usd > 0 && p.tvl_usd > 0) {
-      fitted++;
-      entries.push(dispositionOf(p.slug, p.name, null, null, 'fitted'));
+      fittedCount++;
+      entries.push(dispositionFor(p.slug, p.name, null, null, 'fitted'));
     } else {
-      noMcap++;
-      entries.push(dispositionOf(p.slug, p.name, null, null, 'noMcap'));
+      noMcapCount++;
+      entries.push(dispositionFor(p.slug, p.name, null, null, 'noMcap'));
     }
   }
 
@@ -274,16 +274,16 @@ export function coverageBook(snap: RadarSnapshot, board: BoardEntry[], allPretok
   return {
     total: snap.protocols.length,
     on_board: board.length,
-    below_cut: belowCut,
-    cex_beyond_cap: pastCap,
-    live_fitted: fitted,
-    live_no_mcap: noMcap,
+    below_cut: belowCount,
+    cex_beyond_cap: pastCapCount,
+    live_fitted: fittedCount,
+    live_no_mcap: noMcapCount,
     entries,
   };
 }
 
 /** The middle of a sorted list, or 0 when the list is empty. */
-function middleOf(sorted: number[]): number {
+function middleValue(sorted: number[]): number {
   return sorted.length > 0 ? sorted[Math.floor(sorted.length / 2)]! : 0;
 }
 
@@ -291,7 +291,7 @@ function middleOf(sorted: number[]): number {
  * the fitted value one residual spread down, same odds and momentum, same
  * gas and hours. Computed from the row's own fields, exactly as the
  * dashboard's data file computes it, so the two agree. */
-export function lowNetPerHour(row: BoardEntry, lowFactor: number): number {
+export function lowHourlyNet(row: BoardEntry, lowFactor: number): number {
   const lowEv = Math.max(1, Math.floor(row.fitted_value_usd * lowFactor * row.launch_odds * row.momentum * row.launch_factor));
   return row.farm_hours > 0 ? Math.max(0, Math.round((lowEv - row.farm_cost_usd) / row.farm_hours)) : 0;
 }
@@ -305,56 +305,51 @@ export function lowNetPerHour(row: BoardEntry, lowFactor: number): number {
  * whether the hours are worth it, not just whether the gas is cheap —
  * and whether they stay worth it when the value comes in low.
  */
-export function farmTotals(board: BoardEntry[], lowFactor: number): FarmTotals {
-  let farms = 0;
-  let thins = 0;
-  let gasSum = 0;
-  let hourSum = 0;
-  let top10Sum = 0;
-  const farmOdds: number[] = [];
-  const farmNetHours: number[] = [];
-  const farmNetLowHours: number[] = [];
-  let best: BoardEntry | null = null;
-  let bestLow: BoardEntry | null = null;
-  let bestLowValue = -1;
+export function farmLedgerTotals(board: BoardEntry[], lowFactor: number): FarmTotals {
+  let farmCount = 0;
+  let thinCount = 0;
+  let gasTotal = 0;
+  let hourTotal = 0;
+  let top10Total = 0;
+  const oddsList: number[] = [];
+  const netList: number[] = [];
+  const lowNetList: number[] = [];
+  let bestRow: BoardEntry | null = null;
+  let bestLowRow: BoardEntry | null = null;
+  let bestLowNet = -1;
   for (let i = 0; i < board.length; i++) {
     const r = board[i]!;
-    if (i < 10) top10Sum += r.implied_value_usd;
+    if (i < 10) top10Total += r.implied_value_usd;
     if (r.farm_verdict === 'FARM') {
-      farms++;
-      gasSum += r.farm_cost_usd;
-      hourSum += r.farm_hours;
-      farmOdds.push(r.launch_odds);
-      farmNetHours.push(r.net_per_hour_usd);
-      const lowHour = lowNetPerHour(r, lowFactor);
-      farmNetLowHours.push(lowHour);
-      if (best === null || r.net_per_hour_usd > best.net_per_hour_usd) best = r;
-      if (lowHour > bestLowValue) { bestLowValue = lowHour; bestLow = r; }
+      farmCount++;
+      gasTotal += r.farm_cost_usd;
+      hourTotal += r.farm_hours;
+      oddsList.push(r.launch_odds);
+      netList.push(r.net_per_hour_usd);
+      const lowHour = lowHourlyNet(r, lowFactor);
+      lowNetList.push(lowHour);
+      if (bestRow === null || r.net_per_hour_usd > bestRow.net_per_hour_usd) bestRow = r;
+      if (lowHour > bestLowNet) { bestLowNet = lowHour; bestLowRow = r; }
     } else if (r.farm_verdict === 'THIN') {
-      thins++;
+      thinCount++;
     }
   }
-  farmOdds.sort((a, b) => a - b);
-  farmNetHours.sort((a, b) => a - b);
-  farmNetLowHours.sort((a, b) => a - b);
+  oddsList.sort((a, b) => a - b);
+  netList.sort((a, b) => a - b);
+  lowNetList.sort((a, b) => a - b);
   return {
-    farm_rows: farms,
-    thin_rows: thins,
-    skip_rows: board.length - farms - thins,
-    farm_gas_usd: Math.round(gasSum * 100) / 100,
-    farm_hours: hourSum,
-    top10_implied_usd: top10Sum,
-    farm_median_odds: middleOf(farmOdds),
-    farm_median_net_per_hour_usd: middleOf(farmNetHours),
-    farm_best_net_per_hour_usd: best ? best.net_per_hour_usd : 0,
-    farm_best_net_per_hour_slug: best ? best.slug : '',
-    farm_median_net_low_per_hour_usd: middleOf(farmNetLowHours),
-    farm_best_net_low_per_hour_usd: bestLow ? bestLowValue : 0,
-    farm_best_net_low_per_hour_slug: bestLow ? bestLow.slug : '',
+    farm_rows: farmCount,
+    thin_rows: thinCount,
+    skip_rows: board.length - farmCount - thinCount,
+    farm_gas_usd: Math.round(gasTotal * 100) / 100,
+    farm_hours: hourTotal,
+    top10_implied_usd: top10Total,
+    farm_median_odds: middleValue(oddsList),
+    farm_median_net_per_hour_usd: middleValue(netList),
+    farm_best_net_per_hour_usd: bestRow ? bestRow.net_per_hour_usd : 0,
+    farm_best_net_per_hour_slug: bestRow ? bestRow.slug : '',
+    farm_median_net_low_per_hour_usd: middleValue(lowNetList),
+    farm_best_net_low_per_hour_usd: bestLowRow ? bestLowNet : 0,
+    farm_best_net_low_per_hour_slug: bestLowRow ? bestLowRow.slug : '',
   };
-}
-
-/** The lane table, for callers that need the summaries beside the board. */
-export function laneTable(lanes: LaneSummary[]): LaneSummary[] {
-  return lanes;
 }

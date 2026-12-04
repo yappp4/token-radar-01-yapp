@@ -1,21 +1,21 @@
 /* ============================================================
    Token Radar v3.6 — dashboard styles
-   A dark desk: ink navy, brass, sage. One type scale.
+   A dark desk: night navy, gold, mint. One type scale.
    Static page, no network: nothing here fetches anything.
    ============================================================ */
 
 :root {
-  --ink: #0a0f1e;
-  --panel: #101828;
-  --panel-2: #16213a;
-  --edge: #22304d;
-  --text: #eef2fa;
-  --dim: #9aa8c2;
-  --brass: #d9a441;
-  --sage: #4fbf9d;
-  --rust: #e0705f;
-  --leaf: #7cc47a;
-  --amber: #e8b34b;
+  --night: #0a0f1e;
+  --card: #101828;
+  --card-deep: #16213a;
+  --line: #22304d;
+  --paper: #eef2fa;
+  --mist: #9aa8c2;
+  --gold: #d9a441;
+  --mint: #4fbf9d;
+  --clay: #e0705f;
+  --fern: #7cc47a;
+  --honey: #e8b34b;
 }
 
 * {
@@ -24,8 +24,8 @@
 
 body {
   margin: 0;
-  background: var(--ink);
-  color: var(--text);
+  background: var(--night);
+  color: var(--paper);
   font: 15px/1.55 "Segoe UI", -apple-system, Roboto, Helvetica, Arial, sans-serif;
 }
 
@@ -37,31 +37,31 @@ body {
   flex-wrap: wrap;
   gap: 24px;
   padding: 30px 34px 22px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
 }
 
 h1 {
   margin: 0;
+  color: var(--gold);
   font-size: 30px;
   letter-spacing: 4px;
-  color: var(--brass);
 }
 
 .sub {
   margin: 6px 0 0;
   max-width: 660px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .meta {
   text-align: right;
   font-size: 13px;
   line-height: 1.75;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .meta b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 /* ---------- KPI cards ---------- */
@@ -71,24 +71,24 @@ h1 {
   flex-wrap: wrap;
   gap: 12px;
   padding: 18px 34px;
-  border-bottom: 1px solid var(--edge);
-  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
 }
 
 .kpi-card {
   flex: 1 1 150px;
   min-width: 150px;
   padding: 12px 14px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--panel-2);
+  background: var(--card-deep);
 }
 
 .kpi-card .k-label {
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .kpi-card .k-value {
@@ -96,18 +96,18 @@ h1 {
   font-size: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .kpi-card .k-value.good {
-  color: var(--sage);
+  color: var(--mint);
 }
 
 .kpi-card .k-sub {
   margin-top: 2px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 /* ---------- strips: integrity, lanes, movers, ledger, lab, audit, coverage ---------- */
@@ -120,10 +120,10 @@ h1 {
 .coverage,
 .movers {
   padding: 16px 34px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   font-size: 13.5px;
   line-height: 1.7;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .integrity h2,
@@ -136,7 +136,7 @@ h1 {
   font-size: 13px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .audit b,
@@ -145,7 +145,7 @@ h1 {
 .coverage b,
 .movers b,
 .lanes b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 .audit .a-title {
@@ -153,7 +153,7 @@ h1 {
   font-weight: 700;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .integrity .checks {
@@ -164,25 +164,25 @@ h1 {
 
 .icheck {
   padding: 6px 10px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel-2);
+  background: var(--card-deep);
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .icheck b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 .icheck .pass {
   font-weight: 700;
-  color: var(--sage);
+  color: var(--mint);
 }
 
 .icheck .fail {
   font-weight: 700;
-  color: var(--rust);
+  color: var(--clay);
 }
 
 /* ---------- lanes ---------- */
@@ -197,27 +197,27 @@ h1 {
   flex: 1 1 200px;
   min-width: 200px;
   padding: 12px 14px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--panel-2);
+  background: var(--card-deep);
 }
 
 .lane-name {
   font-size: 14px;
   font-weight: 700;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .lane-nums {
   margin-top: 2px;
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .lane-top {
   margin-top: 2px;
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .lanes p {
@@ -235,33 +235,33 @@ h1 {
 
 .mv-chip {
   padding: 6px 10px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel-2);
+  background: var(--card-deep);
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .mv-chip b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 .mv-chip .mv-up {
   font-weight: 700;
-  color: var(--leaf);
+  color: var(--fern);
 }
 
 .mv-chip .mv-down {
   font-weight: 700;
-  color: var(--rust);
+  color: var(--clay);
 }
 
 /* ---------- method + odds tables ---------- */
 
 .method {
   padding: 22px 34px;
-  border-bottom: 1px solid var(--edge);
-  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
 }
 
 .method h2 {
@@ -276,7 +276,7 @@ h1 {
 
 .method .note {
   font-size: 13px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .method-list {
@@ -298,15 +298,15 @@ h1 {
 
 .peer {
   padding: 6px 10px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel-2);
+  background: var(--card-deep);
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .peer b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 .odds-group {
@@ -318,7 +318,7 @@ h1 {
   font-size: 14px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .odds-row {
@@ -330,15 +330,15 @@ h1 {
 
 .odds-chip {
   padding: 5px 9px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel-2);
+  background: var(--card-deep);
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .odds-chip b {
-  color: var(--sage);
+  color: var(--mint);
 }
 
 /* ---------- lab + coverage tables ---------- */
@@ -355,18 +355,18 @@ h1 {
 .lab th,
 .coverage th {
   padding: 6px 10px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .lab td,
 .coverage td {
   padding: 6px 10px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
@@ -378,17 +378,17 @@ h1 {
 
 .lab .kept {
   font-weight: 700;
-  color: var(--sage);
+  color: var(--mint);
 }
 
 .lab .dropped {
   font-weight: 700;
-  color: var(--rust);
+  color: var(--clay);
 }
 
 .lab .mixed {
   font-weight: 700;
-  color: var(--amber);
+  color: var(--honey);
 }
 
 .lab p,
@@ -400,7 +400,7 @@ h1 {
 .coverage .cov-list {
   max-height: 320px;
   overflow-y: auto;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 8px;
 }
 
@@ -416,16 +416,16 @@ h1 {
   align-items: center;
   gap: 12px;
   padding: 16px 34px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
 }
 
 .controls input[type="search"],
 .controls select {
   padding: 8px 10px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel-2);
-  color: var(--text);
+  background: var(--card-deep);
+  color: var(--paper);
   font: inherit;
   font-size: 14px;
 }
@@ -439,13 +439,13 @@ h1 {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .count {
   margin-left: auto;
   font-size: 13px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 /* ---------- board table ---------- */
@@ -461,7 +461,7 @@ main {
 
 #board th {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   font-size: 12px;
   letter-spacing: 1px;
@@ -469,21 +469,21 @@ main {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 #board td {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
 #board th:hover {
-  color: var(--text);
+  color: var(--paper);
 }
 
 #board th.sorted {
-  color: var(--brass);
+  color: var(--gold);
 }
 
 #board th.sorted::after {
@@ -504,7 +504,7 @@ main {
 }
 
 #board tbody tr:hover {
-  background: var(--panel);
+  background: var(--card);
 }
 
 #board tbody tr.nonlaunch {
@@ -513,7 +513,7 @@ main {
 
 .rank {
   font-weight: 700;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .name {
@@ -522,7 +522,7 @@ main {
 
 .slug {
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .badge {
@@ -530,7 +530,7 @@ main {
   margin-left: 6px;
   padding: 1px 6px;
   border-radius: 4px;
-  background: var(--sage);
+  background: var(--mint);
   color: #06281f;
   font-size: 11px;
   font-weight: 700;
@@ -538,9 +538,9 @@ main {
 }
 
 .badge.dim {
-  border: 1px solid var(--edge);
-  background: var(--panel-2);
-  color: var(--dim);
+  border: 1px solid var(--line);
+  background: var(--card-deep);
+  color: var(--mist);
 }
 
 .verdict {
@@ -553,20 +553,20 @@ main {
 }
 
 .verdict.farm {
-  background: var(--sage);
+  background: var(--mint);
   color: #06281f;
 }
 
 .verdict.thin {
-  border: 1px solid var(--amber);
-  background: var(--panel-2);
-  color: var(--amber);
+  border: 1px solid var(--honey);
+  background: var(--card-deep);
+  color: var(--honey);
 }
 
 .verdict.skip {
-  border: 1px solid var(--edge);
-  background: var(--panel-2);
-  color: var(--dim);
+  border: 1px solid var(--line);
+  background: var(--card-deep);
+  color: var(--mist);
 }
 
 .odds-num {
@@ -577,45 +577,45 @@ main {
 .launch-yes {
   font-size: 13px;
   font-weight: 700;
-  color: var(--sage);
+  color: var(--mint);
 }
 
 .launch-no {
   font-size: 12.5px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .up {
-  color: var(--leaf);
+  color: var(--fern);
 }
 
 .down {
-  color: var(--rust);
+  color: var(--clay);
 }
 
 .implied {
   font-weight: 700;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .evgas {
   font-weight: 650;
-  color: var(--sage);
+  color: var(--mint);
 }
 
 .nethour {
   font-weight: 650;
-  color: var(--sage);
+  color: var(--mint);
 }
 
 .nethour.low {
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .hint {
   margin-top: 14px;
   font-size: 13px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 /* ---------- detail view ---------- */
@@ -631,10 +631,10 @@ main {
 #back {
   margin-bottom: 8px;
   padding: 8px 12px;
-  border: 1px solid var(--edge);
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: var(--panel-2);
-  color: var(--text);
+  background: var(--card-deep);
+  color: var(--paper);
   font: inherit;
   cursor: pointer;
 }
@@ -649,11 +649,11 @@ main {
   flex-wrap: wrap;
   gap: 20px;
   margin: 6px 0 10px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .detail .facts b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 .detail h3 {
@@ -684,11 +684,11 @@ main {
   margin: 4px 0 0;
   font-size: 13px;
   line-height: 1.5;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .peers-block .derive b {
-  color: var(--text);
+  color: var(--paper);
 }
 
 table.peers {
@@ -701,17 +701,17 @@ table.peers {
 
 table.peers th {
   padding: 3px 10px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 table.peers td {
   padding: 3px 10px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
@@ -721,19 +721,19 @@ table.peers td.num {
 }
 
 table.peers td b {
-  color: var(--brass);
+  color: var(--gold);
 }
 
 table.peers .same-cat {
   font-size: 11px;
   font-weight: 700;
-  color: var(--sage);
+  color: var(--mint);
 }
 
 table.peers .gated {
   font-size: 11px;
   font-weight: 700;
-  color: var(--brass);
+  color: var(--gold);
 }
 
 .factors {
@@ -746,17 +746,17 @@ table.peers .gated {
 
 .factors th {
   padding: 7px 10px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
   font-size: 11px;
   letter-spacing: 1px;
   text-transform: uppercase;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 .factors td {
   padding: 7px 10px;
-  border-bottom: 1px solid var(--edge);
+  border-bottom: 1px solid var(--line);
   text-align: left;
 }
 
@@ -766,16 +766,16 @@ table.peers .gated {
 }
 
 .factors td b {
-  color: var(--brass);
+  color: var(--gold);
 }
 
 /* ---------- footer ---------- */
 
 footer {
   padding: 20px 34px 28px;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--line);
   font-size: 13px;
-  color: var(--dim);
+  color: var(--mist);
 }
 
 footer p {

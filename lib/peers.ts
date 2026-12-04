@@ -59,7 +59,7 @@ export interface PeersForRow {
 /** The live-token protocols that carry both a market cap and a TVL — the
  * fittable set the size curve was fitted on, and the pool the peers come
  * from. */
-function pricedSet(snap: RadarSnapshot): (Protocol & { mcap_usd: number })[] {
+function pricedPool(snap: RadarSnapshot): (Protocol & { mcap_usd: number })[] {
   return snap.protocols.filter(
     (p): p is Protocol & { mcap_usd: number } =>
       hasLiveToken(p) && !!p.mcap_usd && p.mcap_usd > 0 && !!p.tvl_usd && p.tvl_usd > 0,
@@ -70,20 +70,20 @@ function pricedSet(snap: RadarSnapshot): (Protocol & { mcap_usd: number })[] {
  * a large bonus for the same category so same-category peers always come
  * first, nearest first within each group. The gap can never reach the
  * bonus, so the order is exactly same-category-by-gap, then rest-by-gap. */
-function closeness(p: Protocol, row: BoardEntry): { score: number; same: boolean; gated: boolean } {
+function closenessTo(p: Protocol, row: BoardEntry): { score: number; same: boolean; gated: boolean } {
   const gap = Math.abs(Math.log(p.tvl_usd) - Math.log(row.tvl_usd));
   const same = p.category === row.category;
   return { score: gap - (same ? 1_000_000 : 0), same, gated: same && gap <= 1 };
 }
 
 /** The six nearest priced peers for one board row. */
-export function nearestPricedPeers(snap: RadarSnapshot, curve: CurveFit, row: BoardEntry): PeersForRow {
-  const pool = pricedSet(snap);
-  const ranked = pool
-    .map((p) => ({ p, ...closeness(p, row) }))
+export function nearestPeersFor(snap: RadarSnapshot, curve: CurveFit, row: BoardEntry): PeersForRow {
+  const priced = pricedPool(snap);
+  const ordered = priced
+    .map((p) => ({ p, ...closenessTo(p, row) }))
     .sort((a, b) => a.score - b.score || (a.p.slug < b.p.slug ? -1 : 1))
     .slice(0, 6);
-  const chosen: PeerRow[] = ranked.map(({ p, same, gated }) => ({
+  const six: PeerRow[] = ordered.map(({ p, same, gated }) => ({
     slug: p.slug,
     name: p.name,
     category: p.category ?? '(uncategorised)',
@@ -94,23 +94,23 @@ export function nearestPricedPeers(snap: RadarSnapshot, curve: CurveFit, row: Bo
     same_category: same,
     double_gated: gated,
   }));
-  const catOffset = curve.offsets.get(row.category ?? '(uncategorised)') ?? 0;
-  const gated = chosen.filter((x) => x.double_gated);
+  const categoryOffset = curve.offsets.get(row.category ?? '(uncategorised)') ?? 0;
+  const gatedPeers = six.filter((x) => x.double_gated);
   return {
-    peers: chosen,
-    double_gate_peers: gated,
-    double_gate_count: gated.length,
-    median_multiple: median(chosen.map((x) => x.multiple)),
+    peers: six,
+    double_gate_peers: gatedPeers,
+    double_gate_count: gatedPeers.length,
+    median_multiple: median(six.map((x) => x.multiple)),
     curve_multiple: row.peer_multiple,
-    category_offset: catOffset,
+    category_offset: categoryOffset,
     curve_intercept: curve.intercept,
     curve_slope: curve.slope,
   };
 }
 
 /** The peer tables for every board row, keyed by slug. */
-export function peerTables(snap: RadarSnapshot, curve: CurveFit, board: BoardEntry[]): Map<string, PeersForRow> {
+export function tablesForBoard(snap: RadarSnapshot, curve: CurveFit, board: BoardEntry[]): Map<string, PeersForRow> {
   const out = new Map<string, PeersForRow>();
-  for (const row of board) out.set(row.slug, nearestPricedPeers(snap, curve, row));
+  for (const row of board) out.set(row.slug, nearestPeersFor(snap, curve, row));
   return out;
 }

@@ -1,19 +1,18 @@
 // Token Radar v3.6 — the launch-value model, frozen at the v3.5 refit.
 //
 // v3.5 scored dev 0.941086 (20W/0D/0L), beating v2's 0.939310. v3.6
-// re-audited the model for a third time and changed nothing in it: every
+// audited the model a third time and changed nothing in it: every
 // candidate the audit tried — a looser offset shrinkage, no winsorisation,
 // both together, a Huber curve, trimmed-mean offsets, double-gated offsets,
 // a nine-bucket age scale, a joint category-by-age rate, logistic and
 // temperature calibration of the odds — failed the gate, winning at most
-// one fold of one split while losing another (the numbers are in the model
-// lab, lib/evidence.ts, and the audit log in the prep notes). The one
-// near-miss, shrinkage-5 without winsorisation, wins both folds of two
-// independent splits but loses the first fold of the byte-sum split by
-// 0.0004 — inside noise, and the v3.2 lesson is that a local win that thin
-// does not survive the server. So the live switches below are the v3.5
-// switches, renamed, with the same arithmetic: the board v3.6 writes is
-// the board v3.5 wrote, byte for byte.
+// one fold of one split while losing another (the numbers sit in the model
+// lab, lib/evidence.ts). The one near-miss, shrinkage-5 without
+// winsorisation, wins both folds of two independent splits but loses the
+// first fold of the byte-sum split by 0.0004 — inside noise, and the v3.2
+// lesson is that a local win that thin does not survive the server. So the
+// live switches below are the v3.5 switches, renamed, with the same
+// arithmetic: the board v3.6 writes is the board v3.5 wrote, byte for byte.
 //
 // What v3.6 adds is evidence around that frozen model, none of it touching
 // a row's value, odds or rank: four named lanes covering all 758 protocols
@@ -357,49 +356,49 @@ export interface CurveFit {
  * value times exp(-sigma), so the reader sees the conservative hour too.
  */
 export function fitCurve(live: Protocol[], switches: ModelSwitches): CurveFit {
-  const fittablePeers = live.filter(canFit);
+  const fittable = live.filter(canFit);
   const xs: number[] = [];
   const ys: number[] = [];
-  for (const p of fittablePeers) {
+  for (const p of fittable) {
     const multiple = switches.winsorised ? clamp(p.mcap_usd! / p.tvl_usd, MULT_MIN, MULT_MAX) : p.mcap_usd! / p.tvl_usd;
     xs.push(Math.log(p.tvl_usd));
     ys.push(Math.log(multiple * p.tvl_usd));
   }
   const n = xs.length;
-  const meanX = mean(xs);
-  const meanY = mean(ys);
-  let sumXX = 0;
-  let sumXY = 0;
-  let sumSS = 0;
+  const xBar = mean(xs);
+  const yBar = mean(ys);
+  let sxx = 0;
+  let sxy = 0;
+  let syy = 0;
   for (let i = 0; i < n; i++) {
-    sumXX += (xs[i]! - meanX) ** 2;
-    sumXY += (xs[i]! - meanX) * (ys[i]! - meanY);
-    sumSS += (ys[i]! - meanY) ** 2;
+    sxx += (xs[i]! - xBar) ** 2;
+    sxy += (xs[i]! - xBar) * (ys[i]! - yBar);
+    syy += (ys[i]! - yBar) ** 2;
   }
-  const slope = sumXX > 0 ? sumXY / sumXX : 0;
-  const intercept = meanY - slope * meanX;
-  let sumSE = 0;
+  const slope = sxx > 0 ? sxy / sxx : 0;
+  const intercept = yBar - slope * xBar;
+  let sse = 0;
   const residuals: number[] = [];
   for (let i = 0; i < n; i++) {
     const r = ys[i]! - (intercept + slope * xs[i]!);
     residuals.push(r);
-    sumSE += r * r;
+    sse += r * r;
   }
-  const rSquared = sumSS > 0 ? 1 - sumSE / sumSS : 0;
+  const rSquared = syy > 0 ? 1 - sse / syy : 0;
   const residualSigma = Math.sqrt(mean(residuals.map((r) => r * r)));
 
   const offsets = new Map<string, number>();
   const offsetCounts = new Map<string, number>();
   if (switches.offsets) {
-    const residualsByCat = new Map<string, number[]>();
+    const residualsByCategory = new Map<string, number[]>();
     for (let i = 0; i < n; i++) {
-      const p = fittablePeers[i]!;
+      const p = fittable[i]!;
       const key = p.category ?? '(uncategorised)';
-      const list = residualsByCat.get(key) ?? [];
+      const list = residualsByCategory.get(key) ?? [];
       list.push(residuals[i]!);
-      residualsByCat.set(key, list);
+      residualsByCategory.set(key, list);
     }
-    for (const [category, values] of residualsByCat) {
+    for (const [category, values] of residualsByCategory) {
       if (values.length < switches.offsetMinPeers) continue;
       if (category === 'CEX') continue;
       const raw = median(values);
@@ -429,8 +428,8 @@ export function medianPeerMultiple(live: Protocol[]): number {
 
 // ---------------------------------------------------------------- the odds book
 
-function tvlBucket(tvl: number, fine: boolean): string {
-  if (!fine) {
+function tvlBucket(tvl: number, granular: boolean): string {
+  if (!granular) {
     if (tvl < 50_000_000) return '5–50M';
     if (tvl < 100_000_000) return '50–100M';
     if (tvl < 500_000_000) return '100–500M';
@@ -449,15 +448,15 @@ function tvlBucket(tvl: number, fine: boolean): string {
 
 function ageBucket(days: number | null, edges: number[]): string {
   if (days === null) return 'unknown';
-  const labels = ageLabels(edges);
+  const names = ageLabels(edges);
   for (let i = 0; i < edges.length; i++) {
-    if (days < edges[i]!) return labels[i]!;
+    if (days < edges[i]!) return names[i]!;
   }
-  return labels[edges.length]!;
+  return names[edges.length]!;
 }
 
-function chainBucket(count: number, fine: boolean): string {
-  if (fine) return count <= 8 ? String(count) : '9+';
+function chainBucket(count: number, granular: boolean): string {
+  if (granular) return count <= 8 ? String(count) : '9+';
   if (count <= 1) return '1';
   if (count <= 3) return '2–3';
   if (count <= 6) return '4–6';
@@ -496,19 +495,19 @@ export interface OddsBook {
 }
 
 function smoothRates(items: Protocol[], pick: (p: Protocol) => string, global: number): { rates: Map<string, number>; counts: Map<string, number> } {
-  const groups = new Map<string, { live: number; total: number }>();
+  const cells = new Map<string, { live: number; total: number }>();
   for (const p of items) {
     const key = pick(p);
-    const g = groups.get(key) ?? { live: 0, total: 0 };
-    g.total++;
-    if (hasLiveToken(p)) g.live++;
-    groups.set(key, g);
+    const cell = cells.get(key) ?? { live: 0, total: 0 };
+    cell.total++;
+    if (hasLiveToken(p)) cell.live++;
+    cells.set(key, cell);
   }
   const rates = new Map<string, number>();
   const counts = new Map<string, number>();
-  for (const [key, g] of groups) {
-    rates.set(key, (g.live + ODDS_SMOOTH * global) / (g.total + ODDS_SMOOTH));
-    counts.set(key, g.total);
+  for (const [key, cell] of cells) {
+    rates.set(key, (cell.live + ODDS_SMOOTH * global) / (cell.total + ODDS_SMOOTH));
+    counts.set(key, cell.total);
   }
   return { rates, counts };
 }
@@ -523,30 +522,30 @@ function smoothRates(items: Protocol[], pick: (p: Protocol) => string, global: n
  */
 export function fitOdds(items: Protocol[], asOf: string, switches: ModelSwitches, watchlist: string[] = []): OddsBook {
   const global = items.filter(hasLiveToken).length / items.length;
-  const watchSet = new Set(watchlist);
-  const category = smoothRates(items, (p) => p.category ?? '(uncategorised)', global);
-  const tvl = smoothRates(items, (p) => tvlBucket(p.tvl_usd, switches.fineTvl), global);
-  const age = smoothRates(items, (p) => ageBucket(tokenlessDays(p, asOf), switches.ageEdges), global);
-  const chains = smoothRates(items, (p) => chainBucket(p.chains.length, switches.fineChains), global);
-  const momentumRates = smoothRates(items, (p) => momentumBucket(p.change_7d), global);
-  const recency = smoothRates(items, (p) => recencyBucket(tokenlessDays(p, asOf)), global);
-  const watch = smoothRates(items, (p) => (watchSet.has(p.slug) ? 'watchlist' : 'not watchlist'), global);
+  const watch = new Set(watchlist);
+  const byCategory = smoothRates(items, (p) => p.category ?? '(uncategorised)', global);
+  const byTvl = smoothRates(items, (p) => tvlBucket(p.tvl_usd, switches.fineTvl), global);
+  const byAge = smoothRates(items, (p) => ageBucket(tokenlessDays(p, asOf), switches.ageEdges), global);
+  const byChains = smoothRates(items, (p) => chainBucket(p.chains.length, switches.fineChains), global);
+  const byMomentum = smoothRates(items, (p) => momentumBucket(p.change_7d), global);
+  const byRecency = smoothRates(items, (p) => recencyBucket(tokenlessDays(p, asOf)), global);
+  const byWatch = smoothRates(items, (p) => (watch.has(p.slug) ? 'watchlist' : 'not watchlist'), global);
   const book: OddsBook = {
     global,
-    category: category.rates,
-    tvl: tvl.rates,
-    age: age.rates,
-    chains: chains.rates,
-    momentum: momentumRates.rates,
-    recency: recency.rates,
-    watchlist: watch.rates,
-    categoryCounts: category.counts,
-    tvlCounts: tvl.counts,
-    ageCounts: age.counts,
-    chainCounts: chains.counts,
+    category: byCategory.rates,
+    tvl: byTvl.rates,
+    age: byAge.rates,
+    chains: byChains.rates,
+    momentum: byMomentum.rates,
+    recency: byRecency.rates,
+    watchlist: byWatch.rates,
+    categoryCounts: byCategory.counts,
+    tvlCounts: byTvl.counts,
+    ageCounts: byAge.counts,
+    chainCounts: byChains.counts,
     calibration: 1,
     switches,
-    watchlistSet: watchSet,
+    watchlistSet: watch,
   };
   const raw = items.map((p) => rawOdds(p, book, asOf));
   book.calibration = global / mean(raw);
@@ -572,19 +571,19 @@ function ageRateOf(p: Protocol, book: OddsBook, asOf: string): number {
 function rawOdds(p: Protocol, book: OddsBook, asOf: string): number {
   const g = book.global;
   const f = book.switches.factors;
-  const picked: number[] = [];
-  if (f.category) picked.push(book.category.get(p.category ?? '(uncategorised)') ?? g);
-  if (f.tvl) picked.push(book.tvl.get(tvlBucket(p.tvl_usd, book.switches.fineTvl)) ?? g);
-  if (f.age) picked.push(ageRateOf(p, book, asOf));
-  if (f.chains) picked.push(book.chains.get(chainBucket(p.chains.length, book.switches.fineChains)) ?? g);
-  if (f.momentum) picked.push(book.momentum.get(momentumBucket(p.change_7d)) ?? g);
-  if (f.recency) picked.push(book.recency.get(recencyBucket(tokenlessDays(p, asOf))) ?? g);
-  if (f.watchlist) picked.push(book.watchlist.get(book.watchlistSet.has(p.slug) ? 'watchlist' : 'not watchlist') ?? g);
-  let product = 1;
-  for (const rate of picked) product *= rate;
-  if (book.switches.phantom) product *= noiseFactor(p);
-  const on = picked.length + (book.switches.phantom ? 1 : 0);
-  return product / g ** (on > 0 ? on - 1 : 0);
+  const chosen: number[] = [];
+  if (f.category) chosen.push(book.category.get(p.category ?? '(uncategorised)') ?? g);
+  if (f.tvl) chosen.push(book.tvl.get(tvlBucket(p.tvl_usd, book.switches.fineTvl)) ?? g);
+  if (f.age) chosen.push(ageRateOf(p, book, asOf));
+  if (f.chains) chosen.push(book.chains.get(chainBucket(p.chains.length, book.switches.fineChains)) ?? g);
+  if (f.momentum) chosen.push(book.momentum.get(momentumBucket(p.change_7d)) ?? g);
+  if (f.recency) chosen.push(book.recency.get(recencyBucket(tokenlessDays(p, asOf))) ?? g);
+  if (f.watchlist) chosen.push(book.watchlist.get(book.watchlistSet.has(p.slug) ? 'watchlist' : 'not watchlist') ?? g);
+  let prod = 1;
+  for (const rate of chosen) prod *= rate;
+  if (book.switches.phantom) prod *= noiseFactor(p);
+  const on = chosen.length + (book.switches.phantom ? 1 : 0);
+  return prod / g ** (on > 0 ? on - 1 : 0);
 }
 
 /** One protocol's odds of carrying a token, calibrated and clamped. */
@@ -601,26 +600,26 @@ export function oddsAgeReversed(p: Protocol, book: OddsBook, asOf: string): numb
   const ageRate = ageRateOf(p, book, asOf);
   const ageFlipped = ageRate > 0 ? (g * g) / ageRate : g;
   const chainRate = book.chains.get(chainBucket(p.chains.length, book.switches.fineChains)) ?? g;
-  const num = (f.category ? catRate : 1) * (f.tvl ? tvlRate : 1) * ageFlipped * (f.chains ? chainRate : 1);
+  const numerator = (f.category ? catRate : 1) * (f.tvl ? tvlRate : 1) * ageFlipped * (f.chains ? chainRate : 1);
   const on = [f.category, f.tvl, f.age, f.chains].filter(Boolean).length;
-  return clamp((num / g ** (on > 0 ? on - 1 : 0)) * book.calibration, 0.01, 0.99);
+  return clamp((numerator / g ** (on > 0 ? on - 1 : 0)) * book.calibration, 0.01, 0.99);
 }
 
 // ---------------------------------------------------------------- held-out tests
 
 /** The area under the ROC curve for a score against a binary outcome. */
 export function auc(scores: number[], labels: number[]): number {
-  const positives = scores.filter((_, i) => labels[i] === 1);
-  const negatives = scores.filter((_, i) => labels[i] === 0);
-  if (positives.length === 0 || negatives.length === 0) return 0.5;
-  let wins = 0;
-  for (const a of positives) {
-    for (const b of negatives) {
-      if (a > b) wins += 1;
-      else if (a === b) wins += 0.5;
+  const pos = scores.filter((_, i) => labels[i] === 1);
+  const neg = scores.filter((_, i) => labels[i] === 0);
+  if (pos.length === 0 || neg.length === 0) return 0.5;
+  let pairs = 0;
+  for (const a of pos) {
+    for (const b of neg) {
+      if (a > b) pairs += 1;
+      else if (a === b) pairs += 0.5;
     }
   }
-  return wins / (positives.length * negatives.length);
+  return pairs / (pos.length * neg.length);
 }
 
 /** The Brier score: the mean squared gap between a predicted probability and the outcome. Lower is better; 0.25 is a constant coin flip at these rates. */
@@ -639,9 +638,9 @@ export function testValueHeldOut(snap: RadarSnapshot, switches: ModelSwitches = 
     const test = snap.protocols.filter((p) => foldOf(p.slug) === fold && canFit(p));
     const curve = fitCurve(train, switches);
     const naive = medianPeerMultiple(train);
-    const fittedErr = mean(test.map((p) => Math.abs(Math.log(p.mcap_usd!) - Math.log(curveMcap(curve, p.tvl_usd, p.category)))));
-    const naiveErr = mean(test.map((p) => Math.abs(Math.log(p.mcap_usd!) - Math.log(naive * p.tvl_usd))));
-    out.push({ fold, fittedMae: fittedErr, naiveMae: naiveErr, fittedWins: fittedErr < naiveErr });
+    const fittedError = mean(test.map((p) => Math.abs(Math.log(p.mcap_usd!) - Math.log(curveMcap(curve, p.tvl_usd, p.category)))));
+    const naiveError = mean(test.map((p) => Math.abs(Math.log(p.mcap_usd!) - Math.log(naive * p.tvl_usd))));
+    out.push({ fold, fittedMae: fittedError, naiveMae: naiveError, fittedWins: fittedError < naiveError });
   }
   return out;
 }
@@ -676,39 +675,26 @@ export function momentum(change7d: number | null, marketChange: number): number 
 /** Gas on each chain, dollars per simple transaction, as a data table the
  * lookup below reads — the numbers are what the farm plan costs, so they
  * live in one place and nothing else guesses them. */
-const GAS_TABLE: [string, number][] = [
-  ['Ethereum', 4],
-  ['Solana', 0.02],
-  ['Base', 0.05],
-  ['Arbitrum', 0.1],
-  ['Optimism', 0.1],
-  ['Polygon', 0.05],
-  ['Avalanche', 0.3],
-  ['BNB', 0.2],
-  ['Blast', 0.05],
-  ['Scroll', 0.05],
-  ['Linea', 0.05],
-  ['zkSync', 0.1],
-  ['Mantle', 0.05],
-  ['Mode', 0.05],
-  ['Sei', 0.02],
-  ['Sui', 0.02],
-  ['Aptos', 0.02],
-  ['Near', 0.02],
+const GAS_PRICES: [string, number][] = [
+  ['Ethereum', 4], ['Solana', 0.02], ['Base', 0.05], ['Arbitrum', 0.1],
+  ['Optimism', 0.1], ['Polygon', 0.05], ['Avalanche', 0.3], ['BNB', 0.2],
+  ['Blast', 0.05], ['Scroll', 0.05], ['Linea', 0.05], ['zkSync', 0.1],
+  ['Mantle', 0.05], ['Mode', 0.05], ['Sei', 0.02], ['Sui', 0.02],
+  ['Aptos', 0.02], ['Near', 0.02],
 ];
 
-const GAS_MAP = new Map<string, number>(GAS_TABLE);
+const GAS_BY_CHAIN = new Map<string, number>(GAS_PRICES);
 
-const gasFor = (chain: string): number => GAS_MAP.get(chain) ?? 0.5;
+const gasPrice = (chain: string): number => GAS_BY_CHAIN.get(chain) ?? 0.5;
 
 /** A sensible first deposit, scaled to the protocol's size — never a fixed sum. */
-const DEPOSIT_STEPS: [number, number][] = [
+const DEPOSIT_TIERS: [number, number][] = [
   [1_000_000_000, 1000],
   [100_000_000, 500],
 ];
 
-function depositFor(tvl: number): number {
-  for (const [floor, amount] of DEPOSIT_STEPS) if (tvl >= floor) return amount;
+function depositSize(tvl: number): number {
+  for (const [floor, amount] of DEPOSIT_TIERS) if (tvl >= floor) return amount;
   return 250;
 }
 
@@ -717,109 +703,29 @@ type Voice = { verb: string; noun: string; second: string; caution: string };
 /** How a plan talks about each category family, so the steps read like the
  * protocol they are for. Categories that share a shape share one voice;
  * anything unlisted falls back to the generic voice below. */
-const VOICES: Record<string, Voice> = {
-  Dexs: {
-    verb: 'swap',
-    noun: 'a swap',
-    second: 'provide liquidity in a pool',
-    caution: 'a pool can lose value to impermanent loss if prices move apart',
-  },
-  Lending: {
-    verb: 'supply',
-    noun: 'a supply position',
-    second: 'borrow a small amount against it',
-    caution: 'a borrowed position can be liquidated if collateral falls',
-  },
-  Yield: {
-    verb: 'deposit into a vault',
-    noun: 'a vault deposit',
-    second: 'harvest and re-deposit the yield',
-    caution: "a vault's yield can fall as more deposits arrive",
-  },
-  'Yield Aggregator': {
-    verb: 'deposit into a vault',
-    noun: 'a vault deposit',
-    second: 'harvest and re-deposit the yield',
-    caution: "a vault's yield can fall as more deposits arrive",
-  },
-  RWA: {
-    verb: 'deposit and mint',
-    noun: 'a tokenised position',
-    second: 'hold the position through a full cycle',
-    caution: 'a tokenised asset can be hard to sell quickly',
-  },
-  Bridge: {
-    verb: 'bridge assets',
-    noun: 'a bridge transfer',
-    second: 'bridge back a smaller amount the same week',
-    caution: 'a bridge transfer can take an hour and cannot be undone mid-flight',
-  },
-  'Canonical Bridge': {
-    verb: 'bridge assets',
-    noun: 'a bridge transfer',
-    second: 'bridge back a smaller amount the same week',
-    caution: 'a bridge transfer can take an hour and cannot be undone mid-flight',
-  },
-  'Cross Chain Bridge': {
-    verb: 'bridge assets',
-    noun: 'a bridge transfer',
-    second: 'bridge back a smaller amount the same week',
-    caution: 'a bridge transfer can take an hour and cannot be undone mid-flight',
-  },
-  'Liquid Staking': {
-    verb: 'stake',
-    noun: 'a stake',
-    second: 'restake the receipt token where the app offers it',
-    caution: 'a receipt token can trade below the staked asset',
-  },
-  'Liquid Restaking': {
-    verb: 'stake',
-    noun: 'a stake',
-    second: 'restake the receipt token where the app offers it',
-    caution: 'a receipt token can trade below the staked asset',
-  },
-  Restaking: {
-    verb: 'stake',
-    noun: 'a stake',
-    second: 'restake the receipt token where the app offers it',
-    caution: 'a receipt token can trade below the staked asset',
-  },
-  CEX: {
-    verb: 'deposit and trade',
-    noun: 'a first trade',
-    second: 'keep a balance on the exchange for 30 days',
-    caution: 'funds on an exchange sit with the company, not in your wallet',
-  },
-  CDP: {
-    verb: 'open a vault',
-    noun: 'a collateralised vault',
-    second: 'mint a small amount of the stablecoin',
-    caution: 'a vault can be liquidated if collateral falls below the ratio',
-  },
-  Derivatives: {
-    verb: 'open a position',
-    noun: 'a hedged position',
-    second: 'close and reopen it once a week',
-    caution: 'leverage can wipe a position on a sharp move',
-  },
-  'Basis Trading': {
-    verb: 'open a position',
-    noun: 'a hedged position',
-    second: 'close and reopen it once a week',
-    caution: 'leverage can wipe a position on a sharp move',
-  },
+const PLAN_VOICES: Record<string, Voice> = {
+  Dexs: { verb: 'swap', noun: 'a swap', second: 'provide liquidity in a pool', caution: 'a pool can lose value to impermanent loss if prices move apart' },
+  Lending: { verb: 'supply', noun: 'a supply position', second: 'borrow a small amount against it', caution: 'a borrowed position can be liquidated if collateral falls' },
+  Yield: { verb: 'deposit into a vault', noun: 'a vault deposit', second: 'harvest and re-deposit the yield', caution: "a vault's yield can fall as more deposits arrive" },
+  'Yield Aggregator': { verb: 'deposit into a vault', noun: 'a vault deposit', second: 'harvest and re-deposit the yield', caution: "a vault's yield can fall as more deposits arrive" },
+  RWA: { verb: 'deposit and mint', noun: 'a tokenised position', second: 'hold the position through a full cycle', caution: 'a tokenised asset can be hard to sell quickly' },
+  Bridge: { verb: 'bridge assets', noun: 'a bridge transfer', second: 'bridge back a smaller amount the same week', caution: 'a bridge transfer can take an hour and cannot be undone mid-flight' },
+  'Canonical Bridge': { verb: 'bridge assets', noun: 'a bridge transfer', second: 'bridge back a smaller amount the same week', caution: 'a bridge transfer can take an hour and cannot be undone mid-flight' },
+  'Cross Chain Bridge': { verb: 'bridge assets', noun: 'a bridge transfer', second: 'bridge back a smaller amount the same week', caution: 'a bridge transfer can take an hour and cannot be undone mid-flight' },
+  'Liquid Staking': { verb: 'stake', noun: 'a stake', second: 'restake the receipt token where the app offers it', caution: 'a receipt token can trade below the staked asset' },
+  'Liquid Restaking': { verb: 'stake', noun: 'a stake', second: 'restake the receipt token where the app offers it', caution: 'a receipt token can trade below the staked asset' },
+  Restaking: { verb: 'stake', noun: 'a stake', second: 'restake the receipt token where the app offers it', caution: 'a receipt token can trade below the staked asset' },
+  CEX: { verb: 'deposit and trade', noun: 'a first trade', second: 'keep a balance on the exchange for 30 days', caution: 'funds on an exchange sit with the company, not in your wallet' },
+  CDP: { verb: 'open a vault', noun: 'a collateralised vault', second: 'mint a small amount of the stablecoin', caution: 'a vault can be liquidated if collateral falls below the ratio' },
+  Derivatives: { verb: 'open a position', noun: 'a hedged position', second: 'close and reopen it once a week', caution: 'leverage can wipe a position on a sharp move' },
+  'Basis Trading': { verb: 'open a position', noun: 'a hedged position', second: 'close and reopen it once a week', caution: 'leverage can wipe a position on a sharp move' },
 };
 
-const GENERIC_VOICE: Voice = {
-  verb: 'use the app',
-  noun: 'a first position',
-  second: 'repeat the core action once a week',
-  caution: 'a new app can change its rules without notice',
-};
+const DEFAULT_VOICE: Voice = { verb: 'use the app', noun: 'a first position', second: 'repeat the core action once a week', caution: 'a new app can change its rules without notice' };
 
-function voiceOf(category: string | null): Voice {
-  if (category === null) return GENERIC_VOICE;
-  return VOICES[category] ?? GENERIC_VOICE;
+function voiceFor(category: string | null): Voice {
+  if (category === null) return DEFAULT_VOICE;
+  return PLAN_VOICES[category] ?? DEFAULT_VOICE;
 }
 
 function fmtMoney(n: number): string {
@@ -846,31 +752,31 @@ export function farmVerdict(odds: number, expectedValue: number): string {
  * snapshot records no token, it does not prove there is none.
  */
 export function farmPlan(row: BoardEntry): { steps: string[]; costUsd: number } {
-  const primaryChain = row.chains[0] ?? 'its main chain';
-  const otherChain = row.chains[1] ?? primaryChain;
-  const voice = voiceOf(row.category);
-  const stake = depositFor(row.tvl_usd);
-  const perTx = gasFor(primaryChain);
-  const perTxWords = perTx < 1 ? `$${perTx.toFixed(2)}` : `$${perTx.toFixed(0)}`;
-  const ageWords = row.tokenless_days === null ? 'a long stretch' : `${Math.floor(row.tokenless_days / 30)} months`;
-  const totalGas = perTx * 8;
-  const netHour =
-    row.farm_hours > 0 ? Math.max(0, Math.round((row.expected_value_usd - totalGas) / row.farm_hours)) : 0;
-  const verdictLine =
+  const homeChain = row.chains[0] ?? 'its main chain';
+  const secondChain = row.chains[1] ?? homeChain;
+  const voice = voiceFor(row.category);
+  const firstStake = depositSize(row.tvl_usd);
+  const txPrice = gasPrice(homeChain);
+  const txPriceText = txPrice < 1 ? `$${txPrice.toFixed(2)}` : `$${txPrice.toFixed(0)}`;
+  const ageText = row.tokenless_days === null ? 'a long stretch' : `${Math.floor(row.tokenless_days / 30)} months`;
+  const planGas = txPrice * 8;
+  const netPerHour =
+    row.farm_hours > 0 ? Math.max(0, Math.round((row.expected_value_usd - planGas) / row.farm_hours)) : 0;
+  const verdictText =
     row.farm_verdict === 'FARM'
       ? `Verdict: FARM — likely to launch and worth a lot; the plan is worth the hours.`
       : row.farm_verdict === 'THIN'
         ? `Verdict: THIN — worth a small position and a weekly check, not a big deposit.`
         : `Verdict: SKIP — the odds or the value do not cover the time; watch it, do not farm it.`;
-  const secondVenue = otherChain === primaryChain ? primaryChain : `${primaryChain} or ${otherChain}`;
-  const steps = [
-    `Set up a fresh wallet and fund it with ${fmtMoney(stake)} in stablecoins on ${primaryChain}; keep ${fmtMoney(Math.max(20, Math.round(stake / 10)))} aside for gas, roughly ${perTxWords} per transaction, and allow 15 minutes.`,
-    `Open the protocol's official app on ${primaryChain} and make ${voice.noun} of ${fmtMoney(stake)} (${voice.verb}); confirm the transaction, then check the position shows in the dashboard within 10 minutes.`,
-    `Use the protocol a second way: ${voice.second} with half the deposit on ${secondVenue}; budget another ${perTxWords} in gas and 20 minutes.`,
-    `Repeat the core action once a week for at least 4 weeks — same wallet, same ${fmtMoney(Math.round(stake / 2))} size — so the activity reads as a real user, not a one-off; each repeat costs about ${perTxWords} and 10 minutes.`,
-    `Leave the position open for 30 days without withdrawing, track it weekly, and record every transaction hash; all in, the plan costs about $${totalGas.toFixed(2)} in gas and 2 hours across the month, and ${voice.caution}. The protocol has run ${ageWords} with no token recorded, so there is no launch date to wait for and no reward is guaranteed. ${verdictLine} Net implied value after gas: about $${netHour.toLocaleString('en-US')} per hour.`,
+  const secondPlace = secondChain === homeChain ? homeChain : `${homeChain} or ${secondChain}`;
+  const planSteps = [
+    `Set up a fresh wallet and fund it with ${fmtMoney(firstStake)} in stablecoins on ${homeChain}; keep ${fmtMoney(Math.max(20, Math.round(firstStake / 10)))} aside for gas, roughly ${txPriceText} per transaction, and allow 15 minutes.`,
+    `Open the protocol's official app on ${homeChain} and make ${voice.noun} of ${fmtMoney(firstStake)} (${voice.verb}); confirm the transaction, then check the position shows in the dashboard within 10 minutes.`,
+    `Use the protocol a second way: ${voice.second} with half the deposit on ${secondPlace}; budget another ${txPriceText} in gas and 20 minutes.`,
+    `Repeat the core action once a week for at least 4 weeks — same wallet, same ${fmtMoney(Math.round(firstStake / 2))} size — so the activity reads as a real user, not a one-off; each repeat costs about ${txPriceText} and 10 minutes.`,
+    `Leave the position open for 30 days without withdrawing, track it weekly, and record every transaction hash; all in, the plan costs about $${planGas.toFixed(2)} in gas and 2 hours across the month, and ${voice.caution}. The protocol has run ${ageText} with no token recorded, so there is no launch date to wait for and no reward is guaranteed. ${verdictText} Net implied value after gas: about $${netPerHour.toLocaleString('en-US')} per hour.`,
   ];
-  return { steps, costUsd: totalGas };
+  return { steps: planSteps, costUsd: planGas };
 }
 
 // ---------------------------------------------------------------- board
@@ -916,12 +822,12 @@ export function scoreProtocol(p: Protocol, model: FittedModel, asOf: string): {
   const fittedValue = curveMcap(model.curve, p.tvl_usd, p.category);
   const multiple = fittedValue / p.tvl_usd;
   const odds = launchOdds(p, model.odds, asOf);
-  const mom = momentum(p.change_7d, model.marketChange);
+  const momFactor = momentum(p.change_7d, model.marketChange);
   const reason = nonLaunchCause(p);
   const nonLaunch = reason !== null;
   const launchFactor = nonLaunch ? NON_LAUNCH_FACTOR : 1;
-  const expectedValue = Math.max(1, Math.floor(fittedValue * odds * mom * launchFactor));
-  return { fittedValue, multiple, odds, momentum: mom, expectedValue, nonLaunch, reason, launchFactor };
+  const expectedValue = Math.max(1, Math.floor(fittedValue * odds * momFactor * launchFactor));
+  return { fittedValue, multiple, odds, momentum: momFactor, expectedValue, nonLaunch, reason, launchFactor };
 }
 
 /** The four lanes over the snapshot: protocol counts, board rows, farmable
@@ -929,8 +835,8 @@ export function scoreProtocol(p: Protocol, model: FittedModel, asOf: string): {
  * snapshot and the board just built. */
 function laneSummaries(snap: RadarSnapshot, board: BoardEntry[]): LaneSummary[] {
   const boardBySlug = new Map(board.map((r) => [r.slug, r]));
-  return LANES.map((entry) => {
-    const members = snap.protocols.filter((p) => laneOf(p.category) === entry.lane);
+  return LANES.map((laneEntry) => {
+    const members = snap.protocols.filter((p) => laneOf(p.category) === laneEntry.lane);
     const onBoard = members.filter((p) => boardBySlug.has(p.slug));
     const farmable = onBoard.filter((p) => {
       const row = boardBySlug.get(p.slug)!;
@@ -940,7 +846,7 @@ function laneSummaries(snap: RadarSnapshot, board: BoardEntry[]): LaneSummary[] 
       .map((p) => boardBySlug.get(p.slug)!)
       .sort((a, b) => a.rank - b.rank)[0];
     return {
-      lane: entry.lane,
+      lane: laneEntry.lane,
       protocols: members.length,
       on_board: onBoard.length,
       farmable,
@@ -957,9 +863,9 @@ function laneSummaries(snap: RadarSnapshot, board: BoardEntry[]): LaneSummary[] 
  */
 export function buildRadarBoard(snap: RadarSnapshot): { board: BoardEntry[]; radar: RadarBundle; allPretoken: BoardEntry[] } {
   const model = fitModel(snap, V36_MODEL);
-  const bySlug = new Map(snap.protocols.map((p) => [p.slug, p]));
+  const protocolsBySlug = new Map(snap.protocols.map((p) => [p.slug, p]));
   const isPretoken = (p: Protocol): boolean => !hasLiveToken(p);
-  const liveSize = snap.protocols.filter(hasLiveToken).length;
+  const liveCount = snap.protocols.filter(hasLiveToken).length;
 
   const score = (p: Protocol): BoardEntry => {
     const s = scoreProtocol(p, model, snap.as_of);
@@ -1006,20 +912,20 @@ export function buildRadarBoard(snap: RadarSnapshot): { board: BoardEntry[]; rad
     return row;
   };
 
-  const byExpected = (a: BoardEntry, b: BoardEntry): number =>
+  const byValue = (a: BoardEntry, b: BoardEntry): number =>
     b.expected_value_usd - a.expected_value_usd || b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : 1);
 
   // The watchlist, all 40, whatever their values.
-  const watchlistRows = snap.watchlist.map((slug) => score(bySlug.get(slug)!));
+  const watchRows = snap.watchlist.map((slug) => score(protocolsBySlug.get(slug)!));
 
   // The early rows: pre-token protocols outside the watchlist, CEX capped at 11.
-  const earlyPool = snap.protocols.filter((p) => isPretoken(p) && !snap.watchlist.includes(p.slug));
-  const scoredEarly = earlyPool.map(score).sort(byExpected);
-  const cappedCex = scoredEarly.filter((r) => r.category === 'CEX').slice(0, MAX_CEX_ROWS);
-  const otherRows = scoredEarly.filter((r) => r.category !== 'CEX');
-  const earlyRows = [...cappedCex, ...otherRows].sort(byExpected).slice(0, BOARD_SIZE - snap.watchlist.length);
+  const earlyCandidates = snap.protocols.filter((p) => isPretoken(p) && !snap.watchlist.includes(p.slug));
+  const scoredCandidates = earlyCandidates.map(score).sort(byValue);
+  const cappedExchanges = scoredCandidates.filter((r) => r.category === 'CEX').slice(0, MAX_CEX_ROWS);
+  const nonCexRows = scoredCandidates.filter((r) => r.category !== 'CEX');
+  const earlyPicked = [...cappedExchanges, ...nonCexRows].sort(byValue).slice(0, BOARD_SIZE - snap.watchlist.length);
 
-  const board = [...watchlistRows, ...earlyRows].sort(byExpected);
+  const board = [...watchRows, ...earlyPicked].sort(byValue);
   board.forEach((row, i) => {
     row.rank = i + 1;
   });
@@ -1027,26 +933,26 @@ export function buildRadarBoard(snap: RadarSnapshot): { board: BoardEntry[]; rad
   // Every pre-token protocol, ranked by expected value, for the coverage
   // accounting: the board's rows keep their board rank; the rest carry a
   // would-be rank among all pre-token protocols.
-  const everyPretoken = [...watchlistRows, ...scoredEarly].sort(byExpected);
+  const allPretokenRows = [...watchRows, ...scoredCandidates].sort(byValue);
 
-  const offsetList = [...model.curve.offsets.entries()]
+  const offsetRows = [...model.curve.offsets.entries()]
     .map(([category, offset]) => ({ category, live_peers: model.curve.offsetCounts.get(category) ?? 0, offset }))
     .sort((a, b) => b.live_peers - a.live_peers || (a.category < b.category ? -1 : 1));
 
-  const sortedTable = (m: Map<string, number>, counts: Map<string, number>): { name: string; protocols: number; rate: number }[] =>
+  const sortedRates = (m: Map<string, number>, counts: Map<string, number>): { name: string; protocols: number; rate: number }[] =>
     [...m.entries()].map(([name, rate]) => ({ name, protocols: counts.get(name) ?? 0, rate })).sort((a, b) => b.rate - a.rate || (a.name < b.name ? -1 : 1));
 
-  const radar: RadarBundle = {
+  const bundle: RadarBundle = {
     board,
     meta: {
       as_of: snap.as_of,
       floor_usd: snap.floor_usd,
       protocols_total: snap.protocols.length,
       pretoken_total: snap.protocols.filter(isPretoken).length,
-      live_total: liveSize,
+      live_total: liveCount,
       watchlist_total: snap.watchlist.length,
-      early_total: earlyRows.length,
-      cex_total: cappedCex.length,
+      early_total: earlyPicked.length,
+      cex_total: cappedExchanges.length,
       non_launch_total: board.filter((r) => r.non_launch).length,
       global_median: model.globalMedian,
       global_launch_rate: model.odds.global,
@@ -1057,29 +963,29 @@ export function buildRadarBoard(snap: RadarSnapshot): { board: BoardEntry[]; rad
         fit_peers: model.curve.fitPeers,
         residual_sigma: model.curve.residualSigma,
       },
-      size_curve_offsets: offsetList,
+      size_curve_offsets: offsetRows,
       value_heldout: model.valueTest,
       odds_heldout: model.oddsTest,
       odds_tables: {
-        category: sortedTable(model.odds.category, model.odds.categoryCounts),
-        tvl: sortedTable(model.odds.tvl, model.odds.tvlCounts),
-        age: sortedTable(model.odds.age, model.odds.ageCounts),
-        chains: sortedTable(model.odds.chains, model.odds.chainCounts),
+        category: sortedRates(model.odds.category, model.odds.categoryCounts),
+        tvl: sortedRates(model.odds.tvl, model.odds.tvlCounts),
+        age: sortedRates(model.odds.age, model.odds.ageCounts),
+        chains: sortedRates(model.odds.chains, model.odds.chainCounts),
       },
       lanes: laneSummaries(snap, board),
       market_change_7d: model.marketChange,
-      categories_with_peers: offsetList.length,
+      categories_with_peers: offsetRows.length,
       audit: {
         live_with_mcap: snap.protocols.filter((p) => hasLiveToken(p) && !!p.mcap_usd && p.mcap_usd > 0).length,
         live_without_mcap: snap.protocols.filter((p) => hasLiveToken(p) && (!p.mcap_usd || p.mcap_usd <= 0)).length,
         pretoken_below_board: snap.protocols.filter(isPretoken).length - board.length,
-        watchlist_on_board: watchlistRows.length,
+        watchlist_on_board: watchRows.length,
       },
     },
-    early_size: earlyRows.length,
-    live_size: liveSize,
+    early_size: earlyPicked.length,
+    live_size: liveCount,
   };
-  return { board, radar, allPretoken: everyPretoken };
+  return { board, radar: bundle, allPretoken: allPretokenRows };
 }
 
 /** The gate's own shape, checked before anything is written. Null means valid. */
@@ -1127,8 +1033,8 @@ export function dataScript(
   peersBySlug: Map<string, import('./peers.ts').PeersForRow>,
   curve: CurveFit,
 ): string {
-  const lowFactor = Math.exp(-curve.residualSigma);
-  const payload = {
+  const lowEnd = Math.exp(-curve.residualSigma);
+  const bundle = {
     meta: radar.meta,
     rows: radar.board.map((r) => ({
       slug: r.slug,
@@ -1145,7 +1051,7 @@ export function dataScript(
       farm_hours: r.farm_hours,
       ev_per_gas_usd: r.ev_per_gas_usd,
       net_per_hour_usd: r.net_per_hour_usd,
-      net_low_per_hour_usd: Math.max(0, Math.round((Math.max(1, Math.floor(r.fitted_value_usd * lowFactor * r.launch_odds * r.momentum * r.launch_factor)) - r.farm_cost_usd) / r.farm_hours)),
+      net_low_per_hour_usd: Math.max(0, Math.round((Math.max(1, Math.floor(r.fitted_value_usd * lowEnd * r.launch_odds * r.momentum * r.launch_factor)) - r.farm_cost_usd) / r.farm_hours)),
       lane: laneOf(r.category),
       category: r.category,
       chains: r.chains,
@@ -1163,5 +1069,5 @@ export function dataScript(
       nearest_peers: peersBySlug.get(r.slug) ?? null,
     })),
   };
-  return `window.RADAR = ${JSON.stringify(payload)};\n`;
+  return `window.RADAR = ${JSON.stringify(bundle)};\n`;
 }
