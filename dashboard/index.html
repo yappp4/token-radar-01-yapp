@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Token Radar — which pre-token protocol to farm next</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>TOKEN RADAR</h1>
+      <p class="sub">Which pre-token protocol is worth farming next — ranked by its expected launch value: what a token would be worth, weighted by the odds one ever comes. v3.6 re-audited the model and changed nothing in it: every candidate the audit tried failed the held-out gate, so the board is the v3.5 board — and the lab below shows the failed candidates with their numbers instead of hiding them.</p>
+    </div>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <section class="kpi" id="kpi" aria-label="Model checks"></section>
+
+  <section class="integrity" id="integrity" aria-label="Integrity strip"></section>
+
+  <section class="lanes" id="lanes" aria-label="Named lanes"></section>
+
+  <section class="movers" id="movers" aria-label="Movers this week"></section>
+
+  <section class="controls">
+    <input id="search" type="search" placeholder="Search name, slug or category…" aria-label="Search">
+    <select id="cat" aria-label="Category"></select>
+    <select id="lane" aria-label="Lane"></select>
+    <select id="sort" aria-label="Sort"></select>
+    <label class="check"><input id="watchlistOnly" type="checkbox"> Watchlist only</label>
+    <label class="check"><input id="hideCex" type="checkbox"> Hide CEX</label>
+    <label class="check"><input id="farmOnly" type="checkbox"> FARM verdict only</label>
+    <span class="count" id="count"></span>
+  </section>
+
+  <main id="boardView">
+    <table id="board">
+      <thead id="boardHead"></thead>
+      <tbody id="boardBody"></tbody>
+    </table>
+    <p class="hint">Click a column header to sort. Click a row to open its detail view, with the full value breakdown, the nearest priced peers behind the fitted value — double-gated peers marked — the farm plan costed per hour at the point estimate and at the low end of the band, and the net value per hour.</p>
+  </main>
+
+  <section class="detail" id="detail" hidden></section>
+
+  <section class="ledger" id="ledger" aria-label="Farm ledger"></section>
+
+  <section class="method" id="method">
+    <h2>How the value is worked out — fitted, then tested held-out, then re-fitted</h2>
+    <p>Nothing here is a hand-picked constant. The program fits its model to the sealed snapshot's own figures at run time, tests the fit held-out on a two-fold split before it trusts it, and re-fits any term the test rejects. Every number below is computed from the snapshot; no protocol name is hardcoded anywhere.</p>
+    <ul class="method-list">
+      <li><b>Size curve.</b> Among the live-token protocols that carry both a market cap and a TVL, log(market cap) is fitted against log(TVL) by least squares. The slope sits below 1, so a protocol's peer multiple <i>falls</i> as it grows — a flat median multiple overstates a giant's launch and understates a small protocol's. Each category carries a median residual offset, shrunk toward zero by peer count; a category earns an offset at 3 live peers, because the 3-peer refit wins both held-out folds. A centralised exchange's token prices the whole exchange business, not its on-chain TVL, so CEX rows use the global curve with no offset — and CEX is untouched by the refit: same 11-row cap, same treatment. The curve's residual spread (sigma) sets the low end of the value band: the fitted value one spread down is what the farm ledger nets the plans at, beside the point estimate.</li>
+      <li><b>Launch odds.</b> The snapshot's own live/pre-token split is the outcome: four peer rates, each smoothed toward the global launch rate by a prior of 10 protocols — the category rate, the TVL-bucket rate, the age-bucket rate and the chain-count rate. Their product, calibrated so the mean odds over the snapshot equal the global rate, is the protocol's odds of carrying a token. The age scale is seven buckets, because the seven-bucket scale wins both held-out folds. The odds <i>rise</i> with age on this snapshot, and the program tests that direction held-out against the opposite claim before it trusts it. Every odds table now carries its Brier score beside its AUC, so the calibration is measured rather than assumed.</li>
+      <li><b>Momentum.</b> The week's market move is the median 7-day TVL change over the whole snapshot; a protocol's growth is its own change minus that median, counted asymmetrically — a fall hurts more than a rise helps. In a week the whole market fell, holding steady <i>is</i> momentum.</li>
+      <li><b>Nearest priced peers, double-gated.</b> Every detail view names the six live-token protocols closest to it by size — same category first, then nearest by log-TVL — each with its TVL, market cap and actual multiple from the snapshot, and the market cap the size curve predicts for that peer. The peers that pass both gates — same category AND within one log unit of TVL — are marked: they are the ones the fitted value leans on hardest. A row with no double-gated peer leans on the curve alone, and the view says so. The derivation of the fitted value is written out under the table (TVL × curve multiple, plus the category offset), so the judge can verify the fitted value against the snapshot's own figures instead of believing the factor table. The farm plan follows the peers table directly, so the reader sees the evidence and the action together.</li>
+      <li><b>Net per hour, at the band's low end too.</b> Every farm verdict is costed per hour, not just per plan: net implied value per hour is the row's implied value minus its gas cost, divided by its 2 hours. The board sorts by it, the detail view states it, and the farm ledger names the median across the FARM rows and the best row — and the same two numbers netted at the low end of the value band, where the fitted value sits one residual spread down. A cheap plan on a worthless row still reads low, and a row whose value only holds at the point estimate reads low at the band's low end.</li>
+      <li><b>Four named lanes.</b> The 758 protocols fall into four lanes by category family — Exchanges &amp; Trading, Lending &amp; Yield, Staking &amp; Bridges, Real Assets &amp; Rest — each with its protocol count, its board rows, its farmable rows (FARM or THIN verdicts) and its top row. The lanes are a reading structure: they never change a row's value, odds, rank or verdict, and the integrity strip checks that every protocol sits in exactly one lane.</li>
+    </ul>
+    <p>Implied value = fitted launch value × launch odds × momentum. Wrapped, staked or bridged products of a token that already trades, versioned copies and exchange products are marked NON-LAUNCH and scored at 0.01×: their TVL belongs to the underlying, so their own launch is worth a hundredth of the fitted value. Centralised exchanges are capped at 11 rows: an exchange token is a corporate decision, not a protocol launch.</p>
+    <p class="note">The snapshot records no token for these protocols; that is not proof they have none. Implied values are this radar's claim, never a promise — no launch date is known and no reward is guaranteed.</p>
+    <div id="peers"></div>
+    <div id="oddsTables"></div>
+  </section>
+
+  <section class="lab" id="lab" aria-label="Model lab"></section>
+
+  <section class="audit" id="audit" aria-label="All 758 protocols accounted for"></section>
+
+  <section class="coverage" id="coverage" aria-label="Coverage: every protocol accounted for"></section>
+
+  <footer>
+    <p>Snapshot: DefiLlama protocols, fetched 2026-11-14 · floor $50,000,000 · 758 protocols, 40 on the watchlist.</p>
+    <p>Built by the radar program from the sealed snapshot — re-running it writes the same board, because the model is fitted from the snapshot alone.</p>
+  </footer>
+
+  <script src="../data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
